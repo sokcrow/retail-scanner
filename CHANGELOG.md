@@ -1,7 +1,7 @@
 # Historial
 
-## 0.1.0 — Adaptación Android independiente
-- Código completo adaptado a componentes compactos conservando pantallas, datos, CODE128 y flujo de batches.
-- Configuración inicial de APK Android y canal OTA preview.
-- Validación de precios, fechas y errores de almacenamiento.
-- Pendiente vincular EAS, compilar y probar en dispositivo.
+## 0.1.0 — Android independiente
+- Adaptación de las pantallas, datos, CODE128 y flujo de batches originales.
+- Compilación y publicación mediante GitHub Actions y Gradle, sin EAS ni Expo Go.
+- Firma privada mediante secretos de GitHub.
+- Pendiente primera compilación, configuración de firma y pruebas en dispositivo.
