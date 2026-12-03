@@ -1,5 +1,7 @@
 # Retail Scanner
 
+**Estado del proyecto: ALFA temprana / experimental.** Retail Scanner todavía está en desarrollo activo. Las versiones `0.x.y` son iteraciones de prueba y no representan una versión estable ni completa. No se anunciará una versión 1.0, final o estable, ni se cambiará la etapa de desarrollo, sin aprobación expresa del propietario. Mantener los tags numéricos compatibles con el actualizador; identificar las versiones como ALFA en la documentación y comunicaciones. Priorizar pruebas reales, preservación de datos locales y respaldos antes de considerar una etapa posterior.
+
 Aplicación Android independiente para etiquetado, códigos de barras, precios MXN y promociones. Los datos se almacenan localmente y las funciones de trabajo no necesitan Internet.
 
 ## Compilación sin servicios Expo
@@ -37,7 +39,7 @@ No compartas el valor Base64: contiene la clave privada. Conserva una copia segu
 3. Android puede solicitar permiso para instalar aplicaciones desde el navegador.
 4. Para publicar otra versión, modifica el código y, si corresponde, expo.version en app.json; vuelve a ejecutar el workflow. El código de versión Android aumenta según el número de ejecución. Instala encima de la anterior con la misma firma y paquete com.sokcrow.retailscanner.
 
-La publicación es manual para evitar distribuir cambios sin revisión. No hay actualizador integrado todavía. La primera compilación y las pruebas físicas están pendientes.
+El flujo admite publicación manual y automática según los cambios descritos abajo. Las pruebas físicas y la validación del actualizador siguen pendientes; una compilación exitosa no implica estabilidad.
 
 ## Datos y privacidad
 Se conservan las claves scanner_pending_v50, scanner_database_v50 y scanner_batch_v50 y los campos originales. El APK no hereda automáticamente datos de Expo Go. No desinstales la versión antigua antes de exportar tus datos. No publiques respaldos, datos de productos o credenciales; el repositorio es público. El código fue adaptado del original y no es una copia exacta.
