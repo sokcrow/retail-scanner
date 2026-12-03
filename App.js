@@ -1,5 +1,5 @@
 import React,{useEffect,useMemo,useRef,useState} from "react";
-import {Alert,AppState,BackHandler,FlatList,Pressable,ScrollView,StatusBar,StyleSheet,Text,TextInput,View} from "react-native";
+import {Alert,AppState,BackHandler,FlatList,Linking,Pressable,ScrollView,StatusBar,StyleSheet,Text,TextInput,View} from "react-native";
 import {CameraView,useCameraPermissions} from "expo-camera";
 import UpdateCard from "./src/UpdateCard";
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -77,7 +77,9 @@ const blankOffer=()=>({tipo:"porcentaje",valor:"",cantidad:"2",paga:"1",texto:""
 function normalizarProducto(item){return {...item,nombre:item.nombre||"",color:item.color||null,precioNormal:String(item.precioNormal??item.precio??""),ofertasLocal:Array.isArray(item.ofertasLocal)?item.ofertasLocal:[],vecesEtiquetado:Number(item.vecesEtiquetado||1)};}
 export default function App(){return <SafeAreaProvider><MainApp/></SafeAreaProvider>;}
 function MainApp(){
- const [permission,requestPermission]=useCameraPermissions();
+ const [permission,requestPermission,refreshPermission]=useCameraPermissions();
+ const [cameraReady,setCameraReady]=useState(false),[cameraError,setCameraError]=useState(""),[cameraAttempt,setCameraAttempt]=useState(0),[appActive,setAppActive]=useState(AppState.currentState==="active"||AppState.currentState==null);
+ const refreshPermissionRef=useRef(refreshPermission);refreshPermissionRef.current=refreshPermission;
  const [loaded,setLoaded]=useState(false),[loadError,setLoadError]=useState("");
  const [screen,setScreen]=useState("home"),[mode,setMode]=useState("label"),[origin,setOrigin]=useState("listHub");
  const [pendientes,setPendientes]=useState([]),[database,setDatabase]=useState([]),[batch,setBatch]=useState(null);
@@ -86,6 +88,10 @@ function MainApp(){
  const [processing,setProcessing]=useState(null),[editing,setEditing]=useState(null),[consulta,setConsulta]=useState("");
  const [search,setSearch]=useState(""),[filter,setFilter]=useState("todos"),[offer,setOffer]=useState(blankOffer),[clock,setClock]=useState(0);
  const [saveError,setSaveError]=useState("");
+ function retryCamera(){setCameraReady(false);setCameraError("");setCameraAttempt(n=>n+1);}
+ useEffect(()=>{const sub=AppState.addEventListener("change",state=>{setAppActive(state==="active");if(state==="active"&&screen==="scanner"){refreshPermissionRef.current?.().catch(()=>{});retryCamera();}});return()=>sub.remove();},[screen]);
+ useEffect(()=>{if(screen==="scanner")refreshPermissionRef.current?.().catch(()=>{});},[screen]);
+ useEffect(()=>{if(screen!=="scanner"||!permission?.granted||!appActive||cameraReady)return;const t=setTimeout(()=>setCameraError(e=>e||"La cámara no ha iniciado. Comprueba el acceso a cámara de Android y vuelve a intentar."),12000);return()=>clearTimeout(t);},[screen,permission?.granted,appActive,cameraAttempt,cameraReady]);
  function setP(x){pRef.current=x;setPendientes(x);}
  function setD(x){dRef.current=x;setDatabase(x);}
  function setB(x){bRef.current=x;setBatch(x);}
@@ -112,7 +118,7 @@ function MainApp(){
   const o=r.bounds?.origin,z=r.bounds?.size;
   return !!(o&&z&&Number.isFinite(o.x)&&Number.isFinite(o.y)&&Number.isFinite(z.width)&&Number.isFinite(z.height)&&z.width>0&&z.height>0&&o.x>=rect.left&&o.y>=rect.top&&o.x+z.width<=right&&o.y+z.height<=bottom);
  }
- function openScan(m){clearTimeout(timer.current);locked.current=false;last.current={code:"",time:0};setCameraSize({width:0,height:0});setMode(m);setOrigin(m==="price"?"priceHub":"listHub");setMessage(m==="price"?"Escanea para consultar el precio local":"Centra el código dentro del marco");setScreen("scanner");}
+ function openScan(m){retryCamera();clearTimeout(timer.current);locked.current=false;last.current={code:"",time:0};setCameraSize({width:0,height:0});setMode(m);setOrigin(m==="price"?"priceHub":"listHub");setMessage(m==="price"?"Escanea para consultar el precio local":"Centra el código dentro del marco");setScreen("scanner");}
  function unlock(ms){clearTimeout(timer.current);timer.current=setTimeout(()=>{locked.current=false;setMessage("Centra el siguiente código dentro del marco");},ms);}
  function scanned(r){
   if(locked.current)return;if(!dentro(r)){setMessage("Mueve el código completamente dentro del marco");return;}
@@ -162,9 +168,11 @@ function MainApp(){
  const page=(content,scroll=true)=><SafeAreaView style={s.safe}><StatusBar barStyle="dark-content"/>{saveError?<Text style={s.warning}>Error al guardar. No cierres la app: {saveError}</Text>:null}{scroll?<ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{paddingBottom:30}}>{content}</ScrollView>:content}</SafeAreaView>;
  if(!loaded)return page(<View style={s.center}><Text>{loadError?"Error al cargar datos: "+loadError:"Cargando datos locales..."}</Text>{!!loadError&&<Btn label="Reintentar" onPress={cargar}/>}</View>,false);
  if(screen==="scanner"){
-  if(!permission?.granted)return page(<View style={s.center}><Text style={s.title}>Permiso de cámara</Text><Text style={s.muted}>La cámara solo se usa para leer códigos localmente.</Text><Btn label="Permitir cámara" onPress={requestPermission}/><Btn kind="light" label="Volver" onPress={()=>setScreen(origin)}/></View>,false);
+  if(!permission)return page(<View style={s.center}><Text>Comprobando permiso de cámara…</Text><Btn kind="light" label="Volver" onPress={()=>setScreen(origin)}/></View>,false);
+  if(!permission.granted)return page(<View style={s.center}><Text style={s.title}>Permiso de cámara</Text><Text style={s.muted}>La cámara solo se usa para leer códigos localmente. Si el permiso está bloqueado, actívalo en Ajustes de Android.</Text><Btn label={permission.canAskAgain?"Permitir cámara":"Abrir ajustes"} onPress={async()=>{try{if(!permission.canAskAgain){await Linking.openSettings();return;}const result=await requestPermission();if(result.granted)retryCamera();else if(!result.canAskAgain)Alert.alert("Permiso bloqueado","Activa Cámara desde los ajustes de Retail Scanner.");}catch(e){Alert.alert("Permiso de cámara",String(e.message||e));}}}/><Btn kind="light" label="Volver" onPress={()=>setScreen(origin)}/></View>,false);
   return <SafeAreaView style={{flex:1,backgroundColor:"#000"}}><StatusBar barStyle="light-content"/><View style={{flex:1,overflow:"hidden"}} onLayout={e=>setCameraSize(e.nativeEvent.layout)}>
-  <CameraView style={StyleSheet.absoluteFillObject} facing="back" onBarcodeScanned={scanned}/>
+  {appActive&&<CameraView key={cameraAttempt} style={{flex:1,width:"100%",height:"100%"}} facing="back" mode="picture" barcodeScannerSettings={{barcodeTypes:["ean13","ean8","upc_a","upc_e","code128","code39","code93","itf14","codabar","qr","pdf417","datamatrix","aztec"]}} onCameraReady={()=>{setCameraReady(true);setCameraError("");}} onMountError={e=>{setCameraReady(false);setCameraError(e?.message||"Android no pudo abrir la cámara.");}} onBarcodeScanned={cameraReady?scanned:undefined}/>}
+  {(!cameraReady||!!cameraError)&&<View style={{position:"absolute",top:"35%",left:22,right:22,backgroundColor:"#111827",padding:18,borderRadius:14,zIndex:2}}><Text style={s.buttonText}>{cameraError||"Iniciando cámara…"}</Text>{!!cameraError&&<><Btn label="Reintentar cámara" onPress={retryCamera}/><Btn kind="light" label="Ajustes de la aplicación" onPress={()=>Linking.openSettings().catch(()=>{})}/><Btn kind="light" label="Volver" onPress={()=>setScreen(origin)}/></>}</View>}
   <View pointerEvents="box-none" style={StyleSheet.absoluteFillObject}><View style={s.cameraTop}><Pressable onPress={()=>setScreen(origin)}><Text style={s.buttonText}>← Volver</Text></Pressable><Text style={s.buttonText}>{mode==="price"?"Consulta de precio":"Lista"}</Text><View style={{width:60}}/></View>
   {!!rect&&<><View pointerEvents="none" style={[s.frame,rect]}/><View pointerEvents="none" style={[s.cameraMessage,{top:rect.top+rect.height+14}]}><Text style={s.buttonText}>{message}</Text></View></>}
   <View style={s.cameraBottom}><Text style={s.buttonText}>{mode==="price"?"Consulta local":pendientes.length+" pendientes"}</Text><Text style={{color:"#ddd"}}>{mode==="price"?"Busca en la Base local":"Fuera del marco se ignora"}</Text></View></View></View></SafeAreaView>;

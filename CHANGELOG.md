@@ -1,5 +1,11 @@
 # Historial
 
+## 0.1.3 ALFA — Diagnóstico y recuperación de cámara
+- Permiso de cámara explícito, refresco de permisos al volver a la app y acceso a Ajustes si está bloqueado.
+- Vista previa con tamaño explícito, formatos de códigos configurados, confirmación de inicio y captura de errores nativos.
+- Reintento de cámara y reinicio al volver al primer plano; aviso si no inicia en 12 segundos.
+- Corrección experimental pendiente de confirmar en el dispositivo afectado. Sin cambios al almacenamiento local.
+
 ## 0.1.2 — Actualizador integrado
 - Consulta de la última release pública de GitHub desde Inicio, automática y manual.
 - Comparación del build nativo, descarga del APK con progreso y verificación de tamaño.

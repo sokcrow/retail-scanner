@@ -2,7 +2,7 @@
   "expo": {
     "name": "Retail Scanner",
     "slug": "retail-scanner",
-    "version": "0.1.2",
+    "version": "0.1.3",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
     "android": {
@@ -16,7 +16,8 @@
         "backgroundColor": "#111827"
       },
       "permissions": [
-        "android.permission.REQUEST_INSTALL_PACKAGES"
+        "android.permission.REQUEST_INSTALL_PACKAGES",
+        "android.permission.CAMERA"
       ]
     },
     "plugins": [
@@ -24,7 +25,8 @@
         "expo-camera",
         {
           "cameraPermission": "Permite escanear códigos de barras.",
-          "recordAudioAndroid": false
+          "recordAudioAndroid": false,
+          "barcodeScannerEnabled": true
         }
       ]
     ],
