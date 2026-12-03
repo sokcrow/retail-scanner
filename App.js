@@ -1,6 +1,7 @@
 import React,{useEffect,useMemo,useRef,useState} from "react";
 import {Alert,AppState,BackHandler,FlatList,Pressable,ScrollView,StatusBar,StyleSheet,Text,TextInput,View} from "react-native";
 import {CameraView,useCameraPermissions} from "expo-camera";
+import UpdateCard from "./src/UpdateCard";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import {SafeAreaProvider,SafeAreaView} from "react-native-safe-area-context";
 
@@ -192,7 +193,7 @@ function MainApp(){
   <Card><Text style={s.section}>Código para lector</Text><CodigoBarras value={product.codigo}/></Card>
   <Btn kind="danger" label="Borrar de la base de datos" onPress={()=>Alert.alert("Borrar de la base","Se eliminarán nombre, color, precio y ofertas.",[{text:"Cancelar",style:"cancel"},{text:"Borrar",style:"destructive",onPress:()=>{setD(dRef.current.filter(p=>p.codigo!==product.codigo));setEditing(null);setScreen("database");}}])}/></View></>);
  }
- return page(<View style={s.content}><Text style={s.title}>Scanner Trabajo</Text><Text style={s.muted}>Todo guardado localmente en este celular</Text><View style={{height:16}}/><Hub icon="SCAN" title="Scanner" description="Lista de etiquetado y consulta de precios." onPress={()=>setScreen("scannerHub")}/><Card><View style={s.summary}><View style={s.summaryCell}><Text style={s.title}>{pendientes.length}</Text><Text style={s.muted}>Pendientes</Text></View><View style={s.summaryCell}><Text style={s.title}>{database.length}</Text><Text style={s.muted}>En Base</Text></View></View></Card></View>);
+ return page(<View style={s.content}><Text style={s.title}>Scanner Trabajo</Text><Text style={s.muted}>Todo guardado localmente en este celular</Text><View style={{height:16}}/><Hub icon="SCAN" title="Scanner" description="Lista de etiquetado y consulta de precios." onPress={()=>setScreen("scannerHub")}/><Card><View style={s.summary}><View style={s.summaryCell}><Text style={s.title}>{pendientes.length}</Text><Text style={s.muted}>Pendientes</Text></View><View style={s.summaryCell}><Text style={s.title}>{database.length}</Text><Text style={s.muted}>En Base</Text></View></View></Card><UpdateCard beforeInstall={()=>writes.current}/></View>);
 }
 const s=StyleSheet.create({
  safe:{flex:1,backgroundColor:"#F3F4F6"},content:{paddingHorizontal:18,paddingTop:10},center:{flex:1,justifyContent:"center",alignItems:"center",padding:28,gap:12},

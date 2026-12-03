@@ -44,3 +44,6 @@ Se conservan las claves scanner_pending_v50, scanner_database_v50 y scanner_batc
 
 ## Iconos y actualizaciones
 El diseño fuente está en `assets/icon.webp`; el workflow genera los PNG de Android. Para generar el proyecto nativo fuera de Actions, instala Pillow y ejecuta `python3 scripts/prepare-icons.py` antes de prebuild. Los commits a main que modifiquen app.json e incluyan `[apk]` en el mensaje disparan una compilación de release; el disparo manual sigue disponible.
+
+## Actualizador dentro de la app (0.1.2+)
+Desde Inicio, Retail Scanner consulta únicamente la última release pública de este repositorio, compara el código de versión Android y permite descargar el APK a la caché. Android valida la firma de la actualización y solicita confirmación. Si se solicita, permite instalar apps desconocidas desde Retail Scanner. La aplicación conserva su funcionamiento local sin conexión. La versión inicial que incorpora el actualizador debe instalarse manualmente una vez desde Releases. El actualizador requiere verificar su funcionamiento en un Android real.
