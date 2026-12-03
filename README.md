@@ -1,32 +1,43 @@
 # Retail Scanner
 
-Aplicación móvil para escaneo de códigos de barras, gestión de etiquetado, consulta de precios y administración de promociones, con almacenamiento local y funcionamiento offline.
+Aplicación Android independiente para etiquetado, códigos de barras, precios MXN y promociones. Los datos se almacenan localmente y las funciones de trabajo no necesitan Internet.
 
-## Versión 0.1.0
-Adaptación del código completo compartido en el chat. Mantiene las diez pantallas, CODE128, el marco de escaneo, batches, reetiquetado, clasificación naranja/amarillo, precios MXN y cinco tipos de ofertas. Se reorganizaron componentes y estilos y se endurecieron las validaciones y el manejo de errores de almacenamiento. No es una copia byte a byte. Pendiente probar cámara, lector externo, datos y compilación en Android.
+## Compilación sin servicios Expo
+Se usa GitHub Actions + Gradle. Las librerías Expo y el comando local prebuild se conservan para generar Android y mantener la cámara; no se requiere cuenta Expo, Expo Go, EAS ni actualizaciones OTA.
 
-## Generar el primer APK
-Requisitos: Node.js compatible con Expo SDK 56, Git y una cuenta Expo. Desde una terminal:
+### Configuración inicial (una vez)
+Genera una clave privada de firma en tu propio equipo con Java JDK 17:
 
 ```sh
-git clone https://github.com/sokcrow/retail-scanner.git
-cd retail-scanner
-npm install
-npx expo install --fix
-npx expo-doctor
-npx eas-cli@latest login
-npx eas-cli@latest update:configure
-npx eas-cli@latest build --platform android --profile preview
+keytool -genkeypair -v -keystore retail-scanner.jks -storetype PKCS12 -alias retail-scanner -keyalg RSA -keysize 2048 -validity 10000
 ```
 
-Si EAS solicita crear/vincular el proyecto o generar credenciales Android, acepta con tu propia cuenta. Guarda los cambios de app.json y package-lock.json en el repositorio. Instala el APK desde el enlace de la compilación. No requiere Expo Go. Las funciones locales no requieren Internet.
+Guarda la clave y la contraseña en un lugar seguro fuera de GitHub. No subas la clave al repositorio ni la compartas en chats. Para convertir el archivo a Base64 en Linux/macOS:
 
-## Publicar actualizaciones
-Una vez vinculado EAS Update y compilado el primer APK:
 ```sh
-npx eas-cli@latest update --channel preview --environment preview --message "Descripción del cambio"
+base64 < retail-scanner.jks | tr -d '\n'
 ```
-Para cambios nativos, aumenta expo.version en app.json y genera otro APK con la misma clave de firma y el mismo identificador com.sokcrow.retailscanner. Instala encima de la versión anterior. GitHub por sí solo no publica actualizaciones OTA.
+
+En PowerShell:
+```powershell
+[Convert]::ToBase64String([IO.File]::ReadAllBytes((Resolve-Path 'retail-scanner.jks')))
+```
+
+En Settings > Secrets and variables > Actions crea estos secretos de repositorio:
+- ANDROID_KEYSTORE_BASE64: contenido Base64 del archivo.
+- ANDROID_KEYSTORE_PASSWORD: contraseña del almacén.
+- ANDROID_KEY_ALIAS: retail-scanner.
+- ANDROID_KEY_PASSWORD: contraseña de la clave (la misma del almacén para PKCS12).
+
+No compartas el valor Base64: contiene la clave privada. Conserva una copia segura independiente de GitHub.
+
+### Primera instalación y nuevas versiones
+1. Abre Actions > Android APK > Run workflow, rama main.
+2. Si el flujo termina correctamente, abre Releases y descarga retail-scanner.apk.
+3. Android puede solicitar permiso para instalar aplicaciones desde el navegador.
+4. Para publicar otra versión, modifica el código y, si corresponde, expo.version en app.json; vuelve a ejecutar el workflow. El código de versión Android aumenta según el número de ejecución. Instala encima de la anterior con la misma firma y paquete com.sokcrow.retailscanner.
+
+La publicación es manual para evitar distribuir cambios sin revisión. No hay actualizador integrado todavía. La primera compilación y las pruebas físicas están pendientes.
 
 ## Datos y privacidad
-Se mantienen las claves scanner_pending_v50, scanner_database_v50 y scanner_batch_v50 y los campos originales. Expo Go y el APK independiente tienen almacenamientos separados. Antes de migrar datos, se necesita un respaldo/exportación desde la versión antigua; no borres Expo Go todavía. No subas bases de datos de trabajo, respaldos ni credenciales al repositorio. Actualmente el repositorio es público.
+Se conservan las claves scanner_pending_v50, scanner_database_v50 y scanner_batch_v50 y los campos originales. El APK no hereda automáticamente datos de Expo Go. No desinstales la versión antigua antes de exportar tus datos. No publiques respaldos, datos de productos o credenciales; el repositorio es público. El código fue adaptado del original y no es una copia exacta.
