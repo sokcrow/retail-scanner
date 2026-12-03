@@ -1,5 +1,12 @@
 # Historial
 
+## 0.1.7 ALFA — Aviso automático de actualización
+- Ventana emergente al detectar una versión nueva, con número de versión y mejoras en español.
+- Actualizar ahora descarga desde la aplicación; Más tarde permite seguir trabajando sin bloquear el escáner.
+- Comprueba al abrir Inicio, volver al primer plano y cada cinco minutos mientras Inicio está visible.
+- Evita repetir el mismo aviso durante 30 minutos de la sesión; vuelve a avisar al iniciar una nueva sesión o detectar otra versión.
+- Sin cambios en el escáner, almacenamiento local ni funciones temporalmente desactivadas. Pendiente prueba en Android.
+
 ## 0.1.6 ALFA — Escaneo y pendientes solamente
 - Inicio simplificado: Escanear códigos y Pendientes.
 - Visualización del código numérico y CODE128 para el lector de la computadora.

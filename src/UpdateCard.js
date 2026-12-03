@@ -1,14 +1,17 @@
 import React,{useEffect,useRef,useState} from "react";
-import {Alert,Linking,Platform,Pressable,StyleSheet,Text,View} from "react-native";
+import {Alert,AppState,Linking,Platform,Pressable,StyleSheet,Text,View} from "react-native";
 import * as Application from "expo-application";
 import * as FileSystem from "expo-file-system/legacy";
 import * as IntentLauncher from "expo-intent-launcher";
 const {cleanReleaseNotes}=require("./release-notes.cjs");
+const {shouldNotify}=require("./update-notice.cjs");
 
 const REPO="sokcrow/retail-scanner";
 const API="https://api.github.com/repos/"+REPO+"/releases/latest";
 const PACKAGE="com.sokcrow.retailscanner";
 const APK_NAME="retail-scanner.apk";
+const CHECK_INTERVAL=5*60*1000;
+let lastNotice=null; // Compartido entre montajes de Inicio durante esta sesión.
 
 export function releaseCandidate(release,installedCode){
  const tag=release?.tag_name;
@@ -28,7 +31,15 @@ export default function UpdateCard({beforeInstall}){
  const [candidate,setCandidate]=useState(null),[status,setStatus]=useState("Sin comprobar"),[busy,setBusy]=useState(false);
  const [progress,setProgress]=useState(null),[local,setLocal]=useState(null),[installHelp,setInstallHelp]=useState(false);
  const active=useRef(false),live=useRef(true),controller=useRef(null);
- const file=useRef(null);
+ const file=useRef(null),checkRef=useRef(null);
+ function notify(next){
+  const now=Date.now();
+  if(!live.current||AppState.currentState==="background"||AppState.currentState==="inactive"||!shouldNotify(lastNotice,next.code,now))return;
+  lastNotice={code:next.code,time:now};
+  const summary=next.notes.slice(0,4).map(line=>"• "+line).join("\n");
+  const details="Versión "+next.version+" ALFA disponible ("+(next.size/1048576).toFixed(1)+" MB)."+(summary?"\n\nQué cambió:\n"+summary:"")+"\n\nPuedes actualizar ahora o continuar trabajando.";
+  Alert.alert("Nueva actualización disponible",details,[{text:"Más tarde",style:"cancel"},{text:"Actualizar ahora",onPress:()=>download(next)}],{cancelable:true});
+ }
  async function check(automatic=false){
   if(active.current||Platform.OS!=="android")return;
   active.current=true;setBusy(true);setStatus("Buscando actualizaciones…");
@@ -40,10 +51,17 @@ export default function UpdateCard({beforeInstall}){
    if(!live.current)return;
    setCandidate(next);setStatus(next?"Nueva versión disponible":"Estás al día");
    if(file.current?.code!==next?.code){setLocal(null);setInstallHelp(false);}
+   if(next)notify(next);
   }catch(e){if(live.current){setStatus(automatic?"Sin conexión o consulta no disponible":"No se pudo comprobar: "+e.message);}}
   finally{clearTimeout(timeout);controller.current=null;active.current=false;if(live.current)setBusy(false);}
  }
- useEffect(()=>{live.current=true;check(true);return()=>{live.current=false;controller.current?.abort();};},[]);
+ checkRef.current=check;
+ useEffect(()=>{
+  live.current=true;checkRef.current(true);
+  const sub=AppState.addEventListener("change",state=>{if(state==="active")checkRef.current(true);});
+  const interval=setInterval(()=>{if(AppState.currentState==="active")checkRef.current(true);},CHECK_INTERVAL);
+  return()=>{live.current=false;controller.current?.abort();clearInterval(interval);sub.remove();};
+ },[]);
  async function settings(){
   try{await IntentLauncher.startActivityAsync("android.settings.MANAGE_UNKNOWN_APP_SOURCES",{data:"package:"+PACKAGE});}
   catch{Alert.alert("Permiso de instalación","Abre Ajustes de Android > Aplicaciones > Acceso especial > Instalar apps desconocidas y permite Retail Scanner.");}
@@ -55,29 +73,29 @@ export default function UpdateCard({beforeInstall}){
   setInstallHelp(true);
   await IntentLauncher.startActivityAsync("android.intent.action.VIEW",{data:contentUri,type:"application/vnd.android.package-archive",flags:1});
  }
- async function download(){
-  if(active.current||!candidate)return;
+ async function download(target){
+  if(!live.current||active.current||!target)return;
   active.current=true;setBusy(true);setProgress(null);
   let uri=null;
   try{
    if(!FileSystem.cacheDirectory)throw new Error("Almacenamiento no disponible.");
-   uri=FileSystem.cacheDirectory+"retail-scanner-update-"+candidate.code+".apk";
+   uri=FileSystem.cacheDirectory+"retail-scanner-update-"+target.code+".apk";
    const info=await FileSystem.getInfoAsync(uri);
-   if(!(local?.code===candidate.code&&info.exists&&info.size===candidate.size)){
+   if(!(local?.code===target.code&&info.exists&&info.size===target.size)){
     await FileSystem.deleteAsync(uri,{idempotent:true});setStatus("Descargando actualización…");setInstallHelp(false);
-    const task=FileSystem.createDownloadResumable(candidate.url,uri,{},p=>{
+    const task=FileSystem.createDownloadResumable(target.url,uri,{},p=>{
      if(live.current&&p.totalBytesExpectedToWrite>0)setProgress(Math.min(100,Math.round(p.totalBytesWritten/p.totalBytesExpectedToWrite*100)));
     });
     const result=await task.downloadAsync();
     const downloaded=await FileSystem.getInfoAsync(uri);
-    if(!result||result.status!==200||!downloaded.exists||downloaded.size!==candidate.size){await FileSystem.deleteAsync(uri,{idempotent:true});throw new Error("La descarga no se completó correctamente.");}
+    if(!result||result.status!==200||!downloaded.exists||downloaded.size!==target.size){await FileSystem.deleteAsync(uri,{idempotent:true});throw new Error("La descarga no se completó correctamente.");}
    }
-   file.current={code:candidate.code,uri};setLocal(file.current);setProgress(100);
+   file.current={code:target.code,uri};setLocal(file.current);setProgress(100);
    await install(uri);
-  }catch(e){if(live.current){setStatus("No se pudo completar: "+e.message);if(file.current?.code===candidate.code)setInstallHelp(true);}}
+  }catch(e){if(live.current){setStatus("No se pudo completar: "+e.message);if(file.current?.code===target.code)setInstallHelp(true);}}
   finally{active.current=false;if(live.current){setBusy(false);setProgress(null);}}
  }
- function confirm(){Alert.alert("Actualizar Retail Scanner","Se descargará la versión "+candidate.version+" ("+(candidate.size/1048576).toFixed(1)+" MB). Android pedirá confirmar la instalación. No desinstales la aplicación actual.",[{text:"Cancelar",style:"cancel"},{text:"Continuar",onPress:download}]);}
+ function confirm(){Alert.alert("Actualizar Retail Scanner","Se descargará la versión "+candidate.version+" ("+(candidate.size/1048576).toFixed(1)+" MB). Android pedirá confirmar la instalación. No desinstales la aplicación actual.",[{text:"Cancelar",style:"cancel"},{text:"Continuar",onPress:()=>download(candidate)}]);}
  if(Platform.OS!=="android")return null;
  return <View style={s.card}>
   <Text style={s.title}>Actualizaciones del sistema</Text>
