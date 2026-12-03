@@ -41,3 +41,6 @@ La publicación es manual para evitar distribuir cambios sin revisión. No hay a
 
 ## Datos y privacidad
 Se conservan las claves scanner_pending_v50, scanner_database_v50 y scanner_batch_v50 y los campos originales. El APK no hereda automáticamente datos de Expo Go. No desinstales la versión antigua antes de exportar tus datos. No publiques respaldos, datos de productos o credenciales; el repositorio es público. El código fue adaptado del original y no es una copia exacta.
+
+## Iconos y actualizaciones
+El diseño fuente está en `assets/icon.webp`; el workflow genera los PNG de Android. Para generar el proyecto nativo fuera de Actions, instala Pillow y ejecuta `python3 scripts/prepare-icons.py` antes de prebuild. Los commits a main que modifiquen app.json e incluyan `[apk]` en el mensaje disparan una compilación de release; el disparo manual sigue disponible.

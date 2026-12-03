@@ -2,7 +2,7 @@
   "expo": {
     "name": "Retail Scanner",
     "slug": "retail-scanner",
-    "version": "0.1.0",
+    "version": "0.1.1",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
     "android": {
@@ -10,7 +10,11 @@
       "versionCode": 1,
       "blockedPermissions": [
         "android.permission.RECORD_AUDIO"
-      ]
+      ],
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#111827"
+      }
     },
     "plugins": [
       [
@@ -23,6 +27,7 @@
     ],
     "updates": {
       "enabled": false
-    }
+    },
+    "icon": "./assets/icon.png"
   }
 }
