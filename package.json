@@ -7,14 +7,14 @@
     "start": "expo start",
     "android": "expo run:android",
     "doctor": "npx expo-doctor",
-    "apk": "npx eas-cli@latest build --platform android --profile preview"
+    "apk": "cd android && ./gradlew assembleRelease",
+    "prebuild:android": "expo prebuild --platform android"
   },
   "dependencies": {
     "expo": "~56.0.0",
     "react": "19.2.3",
     "react-native": "~0.85.0",
     "expo-camera": "~56.0.8",
-    "expo-updates": "~56.0.28",
     "@react-native-async-storage/async-storage": "2.2.0",
     "react-native-safe-area-context": "~5.7.0"
   }
