@@ -19,6 +19,33 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      - name: Validate Android signing key
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KS_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$KEYSTORE_B64" || -z "$KS_PASSWORD" || -z "$KEY_ALIAS" || -z "$KEY_PASSWORD" ]]; then
+            echo "::error::One or more Android signing secrets are missing."
+            exit 1
+          fi
+          umask 077
+          KEYSTORE="$(mktemp "$RUNNER_TEMP/signing-check.XXXXXX")"
+          trap 'rm -f "$KEYSTORE"' EXIT
+          NORMALIZED="$(printf '%s' "$KEYSTORE_B64" | tr -d '[:space:]')"
+          echo "Base64 character count: ${#NORMALIZED}"
+          if ! printf '%s' "$NORMALIZED" | base64 --decode > "$KEYSTORE"; then
+            echo "::error::The keystore secret is not valid Base64."
+            exit 1
+          fi
+          echo "Decoded keystore bytes: $(wc -c < "$KEYSTORE")"
+          if ! keytool -list -storetype PKCS12 -keystore "$KEYSTORE" -alias "$KEY_ALIAS" -storepass:env KS_PASSWORD > /dev/null; then
+            echo "::error::Cannot open the signing keystore with the configured password and alias."
+            exit 1
+          fi
+          echo "Signing keystore, password and alias validated."
       - name: Install dependencies
         run: |
           if [ -f package-lock.json ]; then npm ci; else npm install; fi
@@ -32,7 +59,16 @@ jobs:
           EXPO_NO_TELEMETRY: '1'
       - name: Compile release APK
         working-directory: android
-        run: bash gradlew assembleRelease --no-daemon
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3; do
+            if bash gradlew assembleRelease --no-daemon --stacktrace; then
+              exit 0
+            fi
+            if [[ "$attempt" == 3 ]]; then exit 1; fi
+            echo "::warning::Gradle failed; retrying dependency resolution and build."
+            sleep $((attempt * 20))
+          done
       - name: Sign and verify APK
         env:
           KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -47,14 +83,14 @@ jobs:
           fi
           KEYSTORE="$RUNNER_TEMP/retail-scanner.jks"
           trap 'rm -f "$KEYSTORE"' EXIT
-          printf '%s' "$KEYSTORE_B64" | base64 --decode > "$KEYSTORE"
+          printf '%s' "$KEYSTORE_B64" | tr -d '[:space:]' | base64 --decode > "$KEYSTORE"
           chmod 600 "$KEYSTORE"
           TOOLS="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1 | xargs dirname)"
           APK="$(find android/app/build/outputs/apk/release -maxdepth 1 -name '*.apk' | head -1)"
           test -n "$APK"
           mkdir -p release
           "$TOOLS/zipalign" -P 16 -f 4 "$APK" "$RUNNER_TEMP/aligned.apk"
-          "$TOOLS/apksigner" sign --ks "$KEYSTORE" --ks-key-alias "$KEY_ALIAS" --ks-pass env:KS_PASSWORD --key-pass env:KEY_PASSWORD --out release/retail-scanner.apk "$RUNNER_TEMP/aligned.apk"
+          "$TOOLS/apksigner" sign --ks "$KEYSTORE" --ks-type PKCS12 --ks-key-alias "$KEY_ALIAS" --ks-pass env:KS_PASSWORD --key-pass env:KEY_PASSWORD --out release/retail-scanner.apk "$RUNNER_TEMP/aligned.apk"
           "$TOOLS/apksigner" verify --verbose release/retail-scanner.apk
           (cd release && sha256sum retail-scanner.apk > SHA256SUMS.txt)
       - uses: actions/upload-artifact@v4
