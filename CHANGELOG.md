@@ -1,5 +1,11 @@
 # Historial
 
+## 0.1.4 ALFA — Escaneo manual y filtro de productos
+- Solo registra una lectura por pulsación; ventana de 2.8 segundos y dos lecturas coincidentes.
+- Solo formatos lineales con dígitos ASCII; excluye QR, códigos 2D, texto y enlaces. Conserva ceros iniciales y valida dígitos de control EAN/UPC-A/ITF-14.
+- Exige geometría válida dentro del marco y muestra el motivo si no se confirma. Aplica a pendientes y consulta de precio.
+- No modifica datos existentes. Incluye pruebas unitarias de reglas; pendiente prueba física de enfoque y geometría.
+
 ## 0.1.3 ALFA — Diagnóstico y recuperación de cámara
 - Permiso de cámara explícito, refresco de permisos al volver a la app y acceso a Ajustes si está bloqueado.
 - Vista previa con tamaño explícito, formatos de códigos configurados, confirmación de inicio y captura de errores nativos.

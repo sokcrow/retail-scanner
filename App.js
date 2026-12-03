@@ -2,6 +2,7 @@ import React,{useEffect,useMemo,useRef,useState} from "react";
 import {Alert,AppState,BackHandler,FlatList,Linking,Pressable,ScrollView,StatusBar,StyleSheet,Text,TextInput,View} from "react-native";
 import {CameraView,useCameraPermissions} from "expo-camera";
 import UpdateCard from "./src/UpdateCard";
+const {LINEAR_TYPES,productCode,insideFrame,observe}=require("./src/scanner-rules.cjs");
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import {SafeAreaProvider,SafeAreaView} from "react-native-safe-area-context";
 
@@ -83,13 +84,13 @@ function MainApp(){
  const [loaded,setLoaded]=useState(false),[loadError,setLoadError]=useState("");
  const [screen,setScreen]=useState("home"),[mode,setMode]=useState("label"),[origin,setOrigin]=useState("listHub");
  const [pendientes,setPendientes]=useState([]),[database,setDatabase]=useState([]),[batch,setBatch]=useState(null);
- const pRef=useRef([]),dRef=useRef([]),bRef=useRef(null),locked=useRef(false),last=useRef({code:"",time:0}),timer=useRef(null),writes=useRef(Promise.resolve());
- const [message,setMessage]=useState("Centra el código dentro del marco"),[cameraSize,setCameraSize]=useState({width:0,height:0});
+ const pRef=useRef([]),dRef=useRef([]),bRef=useRef(null),scanSession=useRef(null),timer=useRef(null),writes=useRef(Promise.resolve());
+ const [armed,setArmed]=useState(false),[message,setMessage]=useState("Encuadra, enfoca y pulsa Escanear"),[cameraSize,setCameraSize]=useState({width:0,height:0});
  const [processing,setProcessing]=useState(null),[editing,setEditing]=useState(null),[consulta,setConsulta]=useState("");
  const [search,setSearch]=useState(""),[filter,setFilter]=useState("todos"),[offer,setOffer]=useState(blankOffer),[clock,setClock]=useState(0);
  const [saveError,setSaveError]=useState("");
- function retryCamera(){setCameraReady(false);setCameraError("");setCameraAttempt(n=>n+1);}
- useEffect(()=>{const sub=AppState.addEventListener("change",state=>{setAppActive(state==="active");if(state==="active"&&screen==="scanner"){refreshPermissionRef.current?.().catch(()=>{});retryCamera();}});return()=>sub.remove();},[screen]);
+ function retryCamera(){cancelScan();setCameraReady(false);setCameraError("");setCameraAttempt(n=>n+1);}
+ useEffect(()=>{const sub=AppState.addEventListener("change",state=>{setAppActive(state==="active");if(state!=="active")cancelScan();if(state==="active"&&screen==="scanner"){refreshPermissionRef.current?.().catch(()=>{});retryCamera();}});return()=>sub.remove();},[screen]);
  useEffect(()=>{if(screen==="scanner")refreshPermissionRef.current?.().catch(()=>{});},[screen]);
  useEffect(()=>{if(screen!=="scanner"||!permission?.granted||!appActive||cameraReady)return;const t=setTimeout(()=>setCameraError(e=>e||"La cámara no ha iniciado. Comprueba el acceso a cámara de Android y vuelve a intentar."),12000);return()=>clearTimeout(t);},[screen,permission?.granted,appActive,cameraAttempt,cameraReady]);
  function setP(x){pRef.current=x;setPendientes(x);}
@@ -110,26 +111,31 @@ function MainApp(){
  const parents={scannerHub:"home",listHub:"scannerHub",priceHub:"scannerHub",pending:"listHub",process:"pending",priceResult:"priceHub",database:"priceHub",databaseEdit:"database",scanner:origin};
  useEffect(()=>{const sub=BackHandler.addEventListener("hardwareBackPress",()=>{if(screen==="home")return false;setScreen(parents[screen]||"home");return true;});return()=>sub.remove();},[screen,origin]);
  useEffect(()=>()=>clearTimeout(timer.current),[]);
+ useEffect(()=>{if(screen!=="scanner")cancelScan();},[screen]);
  const rect=useMemo(()=>{const {width,height}=cameraSize;if(!width||!height)return null;const w=Math.min(width*.84,430),h=Math.min(220,height*.28);return {left:(width-w)/2,top:Math.max(90,(height-h)/2-25),width:w,height:h};},[cameraSize]);
- function dentro(r){
-  if(!rect)return false;const right=rect.left+rect.width,bottom=rect.top+rect.height;
-  const points=(r.cornerPoints||[]).filter(p=>Number.isFinite(p?.x)&&Number.isFinite(p?.y));
-  if(points.length>=2)return points.every(p=>p.x>=rect.left+5&&p.x<=right-5&&p.y>=rect.top+5&&p.y<=bottom-5);
-  const o=r.bounds?.origin,z=r.bounds?.size;
-  return !!(o&&z&&Number.isFinite(o.x)&&Number.isFinite(o.y)&&Number.isFinite(z.width)&&Number.isFinite(z.height)&&z.width>0&&z.height>0&&o.x>=rect.left&&o.y>=rect.top&&o.x+z.width<=right&&o.y+z.height<=bottom);
+ function cancelScan(){clearTimeout(timer.current);scanSession.current=null;setArmed(false);}
+ function openScan(m){retryCamera();setCameraSize({width:0,height:0});setMode(m);setOrigin(m==="price"?"priceHub":"listHub");setMessage("Encuadra, enfoca y pulsa Escanear");setScreen("scanner");}
+ function armScan(){
+  if(!cameraReady||!appActive||cameraError||!rect||scanSession.current)return;
+  const now=Date.now();scanSession.current={deadline:now+2800,observation:null,reason:"No se detectó un código válido dentro del marco."};
+  setArmed(true);setMessage("Mantén el código enfocado dentro del marco…");
+  clearTimeout(timer.current);timer.current=setTimeout(()=>{const reason=scanSession.current?.reason;cancelScan();setMessage((reason||"No se confirmó la lectura.")+" Pulsa Escanear para reintentar.");},2800);
  }
- function openScan(m){retryCamera();clearTimeout(timer.current);locked.current=false;last.current={code:"",time:0};setCameraSize({width:0,height:0});setMode(m);setOrigin(m==="price"?"priceHub":"listHub");setMessage(m==="price"?"Escanea para consultar el precio local":"Centra el código dentro del marco");setScreen("scanner");}
- function unlock(ms){clearTimeout(timer.current);timer.current=setTimeout(()=>{locked.current=false;setMessage("Centra el siguiente código dentro del marco");},ms);}
  function scanned(r){
-  if(locked.current)return;if(!dentro(r)){setMessage("Mueve el código completamente dentro del marco");return;}
-  const codigo=String(r.data??"").trim(),now=Date.now();if(!codigo||last.current.code===codigo&&now-last.current.time<1500)return;
-  last.current={code:codigo,time:now};locked.current=true;
+  const session=scanSession.current,now=Date.now();
+  if(!session||screen!=="scanner"||!appActive||now>session.deadline)return;
+  const product=productCode(r);
+  if(!product){session.reason="Solo se aceptan códigos de barras numéricos.";return;}
+  if(!insideFrame(r,rect)){session.reason="Coloca el código completo dentro del marco.";return;}
+  session.observation=observe(session.observation,product,now);
+  if(!session.observation.confirmed){session.reason="No se obtuvo una segunda lectura coincidente.";return;}
+  const codigo=product.code;cancelScan();
   if(mode==="price"){clean();setConsulta(codigo);setScreen("priceResult");return;}
-  if(pRef.current.some(p=>p.codigo===codigo)){setMessage("YA ESTÁ EN PENDIENTES: "+codigo);unlock(900);return;}
+  if(pRef.current.some(p=>p.codigo===codigo)){setMessage("YA ESTÁ EN PENDIENTES: "+codigo);return;}
   let b=bRef.current;if(!b){const d=new Date();b={id:String(now),nombre:"Batch "+d.toLocaleDateString()+" "+d.toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"}),fecha:d.toISOString()};setB(b);}
   const exists=dRef.current.find(p=>p.codigo===codigo);
-  setP([...pRef.current,{codigo,tipo:String(r.type??"desconocido"),fechaCaptura:new Date().toISOString(),batchId:b.id,batchNombre:b.nombre,nombre:exists?.nombre||"",yaExisteEnBase:!!exists}]);
-  setMessage((exists?"AGREGADO PARA REETIQUETAR: ":"AGREGADO: ")+codigo);unlock(650);
+  setP([...pRef.current,{codigo,tipo:product.type,fechaCaptura:new Date().toISOString(),batchId:b.id,batchNombre:b.nombre,nombre:exists?.nombre||"",yaExisteEnBase:!!exists}]);
+  setMessage((exists?"AGREGADO PARA REETIQUETAR: ":"AGREGADO: ")+codigo);
  }
  function start(c){if(!pRef.current.length){Alert.alert("Sin pendientes","Primero escanea productos.");return;}setProcessing(c||pRef.current[0].codigo);setScreen("process");}
  const current=pendientes.find(p=>p.codigo===processing)||pendientes[0];
@@ -171,11 +177,11 @@ function MainApp(){
   if(!permission)return page(<View style={s.center}><Text>Comprobando permiso de cámara…</Text><Btn kind="light" label="Volver" onPress={()=>setScreen(origin)}/></View>,false);
   if(!permission.granted)return page(<View style={s.center}><Text style={s.title}>Permiso de cámara</Text><Text style={s.muted}>La cámara solo se usa para leer códigos localmente. Si el permiso está bloqueado, actívalo en Ajustes de Android.</Text><Btn label={permission.canAskAgain?"Permitir cámara":"Abrir ajustes"} onPress={async()=>{try{if(!permission.canAskAgain){await Linking.openSettings();return;}const result=await requestPermission();if(result.granted)retryCamera();else if(!result.canAskAgain)Alert.alert("Permiso bloqueado","Activa Cámara desde los ajustes de Retail Scanner.");}catch(e){Alert.alert("Permiso de cámara",String(e.message||e));}}}/><Btn kind="light" label="Volver" onPress={()=>setScreen(origin)}/></View>,false);
   return <SafeAreaView style={{flex:1,backgroundColor:"#000"}}><StatusBar barStyle="light-content"/><View style={{flex:1,overflow:"hidden"}} onLayout={e=>setCameraSize(e.nativeEvent.layout)}>
-  {appActive&&<CameraView key={cameraAttempt} style={{flex:1,width:"100%",height:"100%"}} facing="back" mode="picture" barcodeScannerSettings={{barcodeTypes:["ean13","ean8","upc_a","upc_e","code128","code39","code93","itf14","codabar","qr","pdf417","datamatrix","aztec"]}} onCameraReady={()=>{setCameraReady(true);setCameraError("");}} onMountError={e=>{setCameraReady(false);setCameraError(e?.message||"Android no pudo abrir la cámara.");}} onBarcodeScanned={cameraReady?scanned:undefined}/>}
+  {appActive&&<CameraView key={cameraAttempt} style={{flex:1,width:"100%",height:"100%"}} facing="back" mode="picture" barcodeScannerSettings={{barcodeTypes:LINEAR_TYPES}} onCameraReady={()=>{setCameraReady(true);setCameraError("");}} onMountError={e=>{cancelScan();setCameraReady(false);setCameraError(e?.message||"Android no pudo abrir la cámara.");}} onBarcodeScanned={cameraReady?scanned:undefined}/>}
   {(!cameraReady||!!cameraError)&&<View style={{position:"absolute",top:"35%",left:22,right:22,backgroundColor:"#111827",padding:18,borderRadius:14,zIndex:2}}><Text style={s.buttonText}>{cameraError||"Iniciando cámara…"}</Text>{!!cameraError&&<><Btn label="Reintentar cámara" onPress={retryCamera}/><Btn kind="light" label="Ajustes de la aplicación" onPress={()=>Linking.openSettings().catch(()=>{})}/><Btn kind="light" label="Volver" onPress={()=>setScreen(origin)}/></>}</View>}
   <View pointerEvents="box-none" style={StyleSheet.absoluteFillObject}><View style={s.cameraTop}><Pressable onPress={()=>setScreen(origin)}><Text style={s.buttonText}>← Volver</Text></Pressable><Text style={s.buttonText}>{mode==="price"?"Consulta de precio":"Lista"}</Text><View style={{width:60}}/></View>
-  {!!rect&&<><View pointerEvents="none" style={[s.frame,rect]}/><View pointerEvents="none" style={[s.cameraMessage,{top:rect.top+rect.height+14}]}><Text style={s.buttonText}>{message}</Text></View></>}
-  <View style={s.cameraBottom}><Text style={s.buttonText}>{mode==="price"?"Consulta local":pendientes.length+" pendientes"}</Text><Text style={{color:"#ddd"}}>{mode==="price"?"Busca en la Base local":"Fuera del marco se ignora"}</Text></View></View></View></SafeAreaView>;
+  {!!rect&&<><View pointerEvents="none" style={[s.frame,rect,{borderColor:armed?"#22C55E":"#fff"}]}/><View pointerEvents="none" style={[s.cameraMessage,{top:rect.top+rect.height+14}]}><Text style={s.buttonText}>{message}</Text></View></>}
+  <View style={s.cameraBottom}><Text style={s.buttonText}>{mode==="price"?"Consulta local":pendientes.length+" pendientes"}</Text><Pressable accessibilityRole="button" accessibilityLabel="Escanear código" disabled={!cameraReady||!!cameraError||!rect||!appActive||armed} onPress={armScan} style={[s.scanButton,(!cameraReady||!!cameraError||!rect||!appActive||armed)&&{opacity:.5}]}><Text style={{color:"#052E16",fontSize:18,fontWeight:"900"}}>{armed?"Comprobando…":"ESCANEAR"}</Text></Pressable><Text style={{color:"#ddd",textAlign:"center"}}>Enfoca primero · Solo códigos de barras numéricos</Text></View></View></View></SafeAreaView>;
  }
  if(screen==="scannerHub")return page(<>{header("Scanner","Inicio")}<View style={s.content}><Hub icon="L" title="Lista" description="Escaneo de etiquetado y productos pendientes." onPress={()=>setScreen("listHub")}/><Hub icon="$" title="Precios" description="Consulta local y administración de la Base." onPress={()=>setScreen("priceHub")}/></View></>);
  if(screen==="listHub")return page(<>{header("Lista","Scanner")}<View style={s.content}><Hub icon="SCAN" title="Escanear códigos" description="Agrega productos a la lista de etiquetado." onPress={()=>openScan("label")}/><Hub icon={pendientes.length} title="Pendientes" description="Códigos que todavía falta pasar a la computadora." onPress={()=>setScreen("pending")}/>{batch&&<Card><Text style={s.small}>BATCH ACTUAL</Text><Text style={s.label}>{batch.nombre}</Text><Text style={s.muted}>{pendientes.length} pendientes</Text></Card>}</View></>);
@@ -208,6 +214,6 @@ const s=StyleSheet.create({
  title:{fontSize:28,fontWeight:"800",color:"#111827"},section:{fontSize:19,fontWeight:"800",color:"#111827"},muted:{color:"#6B7280",lineHeight:20,marginTop:4},small:{fontSize:11,fontWeight:"800",letterSpacing:1,color:"#6B7280"},label:{fontWeight:"800",color:"#111827",marginTop:8,marginBottom:6},link:{color:"#111827",fontWeight:"700"},code:{fontSize:22,fontWeight:"800",marginTop:6,color:"#111827"},green:{color:"#15803D",fontWeight:"800",marginVertical:5},warning:{color:"#B91C1C",fontWeight:"700",paddingVertical:6},old:{color:"#6B7280",textDecorationLine:"line-through",fontSize:18},newPrice:{fontSize:30,fontWeight:"900",color:"#15803D",marginVertical:6},
  header:{minHeight:60,paddingHorizontal:18,flexDirection:"row",alignItems:"center",justifyContent:"space-between"},card:{backgroundColor:"#fff",padding:16,borderRadius:16,borderWidth:1,borderColor:"#E5E7EB",marginBottom:12},button:{backgroundColor:"#111827",padding:15,borderRadius:13,alignItems:"center",marginVertical:6},buttonText:{fontWeight:"800",color:"#fff",textAlign:"center"},danger:{backgroundColor:"#B91C1C"},done:{backgroundColor:"#15803D"},light:{backgroundColor:"#E5E7EB"},input:{backgroundColor:"#fff",borderWidth:1,borderColor:"#D1D5DB",borderRadius:12,padding:12,fontSize:16,color:"#111827",marginBottom:8},
  hub:{backgroundColor:"#fff",borderRadius:18,padding:14,borderWidth:1,borderColor:"#E5E7EB",flexDirection:"row",alignItems:"center",gap:12,marginBottom:12},hubIcon:{width:58,height:58,borderRadius:15,backgroundColor:"#111827",justifyContent:"center",alignItems:"center"},arrow:{fontSize:30,color:"#9CA3AF",paddingHorizontal:6},number:{fontSize:20,fontWeight:"800",padding:12,backgroundColor:"#F3F4F6",borderRadius:10},summary:{flexDirection:"row"},summaryCell:{flex:1,alignItems:"center"},
- cameraTop:{position:"absolute",top:0,left:0,right:0,flexDirection:"row",alignItems:"center",justifyContent:"space-between",padding:18,backgroundColor:"rgba(0,0,0,.48)"},frame:{position:"absolute",borderWidth:4,borderColor:"#fff",borderRadius:18},cameraMessage:{position:"absolute",left:18,right:18,padding:10,backgroundColor:"rgba(0,0,0,.70)",borderRadius:10},cameraBottom:{position:"absolute",bottom:0,left:0,right:0,padding:18,backgroundColor:"rgba(0,0,0,.65)"},
+ scanButton:{marginVertical:12,minHeight:54,backgroundColor:"#4ADE80",borderRadius:14,alignItems:"center",justifyContent:"center"},cameraTop:{position:"absolute",top:0,left:0,right:0,flexDirection:"row",alignItems:"center",justifyContent:"space-between",padding:18,backgroundColor:"rgba(0,0,0,.48)"},frame:{position:"absolute",borderWidth:4,borderColor:"#fff",borderRadius:18},cameraMessage:{position:"absolute",left:18,right:18,padding:10,backgroundColor:"rgba(0,0,0,.70)",borderRadius:10},cameraBottom:{position:"absolute",bottom:0,left:0,right:0,padding:18,backgroundColor:"rgba(0,0,0,.65)"},
  barcodeCard:{backgroundColor:"#fff",alignItems:"center",paddingVertical:16},barcode:{width:"100%",height:120,flexDirection:"row",backgroundColor:"#fff"},chip:{paddingHorizontal:13,paddingVertical:10,borderRadius:20,borderWidth:1,borderColor:"#D1D5DB",marginRight:7,marginVertical:8,backgroundColor:"#fff"},selected:{backgroundColor:"#111827",borderColor:"#111827"},colorButton:{borderWidth:2,borderColor:"#D1D5DB",borderRadius:13,padding:14,flexDirection:"row",alignItems:"center",gap:12,marginTop:8},savedOffer:{borderWidth:1,borderColor:"#E5E7EB",borderRadius:12,padding:12,marginTop:10}
 });

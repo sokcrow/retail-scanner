@@ -1,0 +1,7 @@
+const test=require("node:test"),assert=require("node:assert/strict");
+const {productCode,insideFrame,observe}=require("../src/scanner-rules.cjs");
+test("numeric product codes retain leading zeroes",()=>assert.deepEqual(productCode({type:"code128",data:"001234"}),{type:"code128",code:"001234"}));
+test("QR even numeric, text, links and whitespace rejected",()=>{for(const r of [{type:"qr",data:"12345"},{type:"code128",data:"ABC12"},{type:"code39",data:"https://a.com"},{type:"code128",data:" 123 "},{type:"datamatrix",data:"123" }])assert.equal(productCode(r),null);});
+test("EAN checksum",()=>{assert.ok(productCode({type:"ean13",data:"4006381333931"}));assert.equal(productCode({type:"ean13",data:"4006381333932"}),null);});
+test("complete frame only",()=>{const rect={left:10,top:10,width:100,height:70},p=(x,y)=>({x,y});assert.equal(insideFrame({cornerPoints:[p(20,20),p(90,20),p(90,50),p(20,50)]},rect),true);assert.equal(insideFrame({cornerPoints:[p(20,20),p(120,20),p(90,50),p(20,50)]},rect),false);assert.equal(insideFrame({},rect),false);});
+test("two matching readings separated in time",()=>{const a={code:"123",type:"code128"},b={code:"456",type:"code128"};let r=observe(null,a,0);assert.equal(r.confirmed,false);r=observe(r,a,100);assert.equal(r.confirmed,false);r=observe(r,a,250);assert.equal(r.confirmed,true);r=observe(r,b,300);assert.equal(r.confirmed,false);assert.equal(observe(r,b,2000).confirmed,false);});

@@ -54,6 +54,8 @@ jobs:
         run: |
           if [ -f package-lock.json ]; then npm ci; else npm install; fi
           npx expo install --check
+      - name: Test scanner rules
+        run: npm test
       - name: Set Android build version
         run: |
           node -e 'const fs=require("fs");const c=require("./app.json");c.expo.android.versionCode=Number(process.env.GITHUB_RUN_NUMBER)+1;fs.writeFileSync("app.json",JSON.stringify(c,null,2));'
