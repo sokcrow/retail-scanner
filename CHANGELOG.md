@@ -1,5 +1,12 @@
 # Historial
 
+## 0.1.6 ALFA — Escaneo y pendientes solamente
+- Inicio simplificado: Escanear códigos y Pendientes.
+- Visualización del código numérico y CODE128 para el lector de la computadora.
+- Precios, promociones, nombres y catálogo local desactivados temporalmente, sin borrar la base existente.
+- Al marcar Listo y siguiente, se retira el código de pendientes sin escribir al catálogo desactivado.
+- Se mantiene el escaneo manual, filtros, marco y actualizador. Pendiente validar en dispositivo.
+
 ## 0.1.5 ALFA — Marco visible y actualizaciones claras
 - Cámara contenida en un recuadro blanco fijo, que cambia a verde al pulsar Escanear.
 - Controles y mensajes fuera de la vista de cámara para evitar que desaparezcan detrás de la imagen.

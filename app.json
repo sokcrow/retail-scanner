@@ -2,7 +2,7 @@
   "expo": {
     "name": "Retail Scanner",
     "slug": "retail-scanner",
-    "version": "0.1.5",
+    "version": "0.1.6",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
     "android": {
