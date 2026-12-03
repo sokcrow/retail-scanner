@@ -1,6 +1,6 @@
 {
   "name": "retail-scanner",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "private": true,
   "main": "index.js",
   "scripts": {
@@ -9,7 +9,7 @@
     "doctor": "npx expo-doctor",
     "apk": "cd android && ./gradlew assembleRelease",
     "prebuild:android": "expo prebuild --platform android",
-    "test": "node --test tests/scanner-rules.test.cjs"
+    "test": "node --test tests/*.test.cjs"
   },
   "dependencies": {
     "expo": "~56.0.0",

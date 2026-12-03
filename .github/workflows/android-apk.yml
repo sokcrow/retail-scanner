@@ -126,4 +126,5 @@ jobs:
         run: |
           VERSION="$(node -p 'require("./app.json").expo.version')"
           TAG="v$VERSION-build-$GITHUB_RUN_NUMBER"
-          gh release create "$TAG" release/retail-scanner.apk release/SHA256SUMS.txt --target "$GITHUB_SHA" --title "Retail Scanner $VERSION (build $GITHUB_RUN_NUMBER)" --generate-notes
+          node scripts/release-notes.cjs "$RUNNER_TEMP/release-notes.md"
+          gh release create "$TAG" release/retail-scanner.apk release/SHA256SUMS.txt --target "$GITHUB_SHA" --title "Retail Scanner $VERSION ALFA" --notes-file "$RUNNER_TEMP/release-notes.md"

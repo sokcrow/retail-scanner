@@ -1,5 +1,12 @@
 # Historial
 
+## 0.1.5 ALFA — Marco visible y actualizaciones claras
+- Cámara contenida en un recuadro blanco fijo, que cambia a verde al pulsar Escanear.
+- Controles y mensajes fuera de la vista de cámara para evitar que desaparezcan detrás de la imagen.
+- Solo se acepta un código numérico completo dentro de la ventana de cámara; se mantiene la lectura manual y el rechazo de QR.
+- Pantalla de actualizaciones sin número de build visible y con notas de cambios en español, sin enlaces largos.
+- Sin cambios en los datos guardados. Pendiente confirmar visualización y lectura en el teléfono.
+
 ## 0.1.4 ALFA — Escaneo manual y filtro de productos
 - Solo registra una lectura por pulsación; ventana de 2.8 segundos y dos lecturas coincidentes.
 - Solo formatos lineales con dígitos ASCII; excluye QR, códigos 2D, texto y enlaces. Conserva ceros iniciales y valida dígitos de control EAN/UPC-A/ITF-14.

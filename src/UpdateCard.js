@@ -3,6 +3,7 @@ import {Alert,Linking,Platform,Pressable,StyleSheet,Text,View} from "react-nativ
 import * as Application from "expo-application";
 import * as FileSystem from "expo-file-system/legacy";
 import * as IntentLauncher from "expo-intent-launcher";
+const {cleanReleaseNotes}=require("./release-notes.cjs");
 
 const REPO="sokcrow/retail-scanner";
 const API="https://api.github.com/repos/"+REPO+"/releases/latest";
@@ -19,7 +20,7 @@ export function releaseCandidate(release,installedCode){
  const url="https://github.com/"+REPO+"/releases/download/"+tag+"/"+APK_NAME;
  const asset=release.assets?.find(x=>x.name===APK_NAME&&x.browser_download_url===url&&x.state==="uploaded");
  if(!asset||!Number.isSafeInteger(asset.size)||asset.size<=0)throw new Error("La actualización todavía no tiene un APK disponible.");
- return {version:m[1],build,code,url,size:asset.size,notes:typeof release.body==="string"?release.body.slice(0,1000):""};
+ return {version:m[1],build,code,url,size:asset.size,notes:cleanReleaseNotes(release.body)};
 }
 
 export default function UpdateCard({beforeInstall}){
@@ -80,9 +81,9 @@ export default function UpdateCard({beforeInstall}){
  if(Platform.OS!=="android")return null;
  return <View style={s.card}>
   <Text style={s.title}>Actualizaciones del sistema</Text>
-  <Text style={s.muted}>Versión instalada: {version} · Build {Number.isSafeInteger(installed)?installed-1:"—"}</Text>
+  <Text style={s.muted}>Versión instalada: {version}</Text>
   <Text style={candidate?s.green:s.muted}>{status}</Text>
-  {!!candidate&&<><Text style={s.label}>Disponible: {candidate.version} · Build {candidate.build}</Text><Text style={s.muted}>{(candidate.size/1048576).toFixed(1)} MB · GitHub Releases</Text>{!!candidate.notes&&<Text style={s.notes} numberOfLines={4}>{candidate.notes}</Text>}</>}
+  {!!candidate&&<><Text style={s.label}>Disponible: {candidate.version}</Text><Text style={s.muted}>{(candidate.size/1048576).toFixed(1)} MB · GitHub Releases</Text><Text style={s.label}>Qué cambió</Text>{candidate.notes.length?candidate.notes.map((line,i)=><Text key={i} style={s.notes}>• {line}</Text>):<Text style={s.muted}>No hay notas de cambios disponibles para esta versión.</Text>}</>}
   {progress!==null&&<><View style={s.track}><View style={[s.fill,{width:progress+"%"}]}/></View><Text style={s.muted}>{progress}%</Text></>}
   <Pressable accessibilityRole="button" disabled={busy} onPress={()=>check(false)} style={[s.secondary,busy&&s.disabled]}><Text style={s.label}>Buscar actualizaciones</Text></Pressable>
   {!!candidate&&<Pressable accessibilityRole="button" disabled={busy} onPress={confirm} style={[s.primary,busy&&s.disabled]}><Text style={s.white}>{local?.code===candidate.code?"Instalar actualización":"Descargar e instalar"}</Text></Pressable>}
