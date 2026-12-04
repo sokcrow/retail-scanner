@@ -1,5 +1,8 @@
 # Historial
 
+## 0.1.9 ALFA — Gafete Digital
+- Ya puedes guardar y borrar tu gafete digital.
+
 ## 0.1.8 ALFA — Gafete Digital de demostración
 - Nuevo módulo con aviso de privacidad y uso responsable, casilla de aceptación expresa y cancelación.
 - Un único gafete ficticio, sin datos personales ni códigos utilizables en cajas o control de acceso.

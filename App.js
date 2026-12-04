@@ -2,7 +2,7 @@ import React,{useEffect,useMemo,useRef,useState} from "react";
 import {Alert,AppState,BackHandler,FlatList,Linking,Pressable,ScrollView,StatusBar,StyleSheet,Text,TextInput,View} from "react-native";
 import {CameraView,useCameraPermissions} from "expo-camera";
 import UpdateCard from "./src/UpdateCard";
-import BadgeDemo from "./src/BadgeDemo";
+import BadgeDigital from "./src/BadgeDemo";
 const {LINEAR_TYPES,productCode,insideFrame,observe}=require("./src/scanner-rules.cjs");
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import {SafeAreaProvider,SafeAreaView} from "react-native-safe-area-context";
@@ -44,10 +44,10 @@ function construirCode128(t){
  for(let i=0;i<t.length;i++){const v=t.charCodeAt(i)-32;c.push(v);sum+=v*(i+1);}
  return [...c,sum%103,106];
 }
-function CodigoBarras({value}){
+function CodigoBarras({value,selectable=true}){
  const c=construirCode128(value);
  const partes=c?[{barra:false,ancho:10},...c.flatMap(x=>CODE128[x].split("").map((n,i)=>({barra:i%2===0,ancho:Number(n)}))),{barra:false,ancho:10}]:[];
- return <View style={s.barcodeCard}>{c?<View style={s.barcode}>{partes.map((p,i)=><View key={i} style={{flex:p.ancho,height:120,backgroundColor:p.barra?"#000":"#fff"}}/>)}</View>:<Text style={s.muted}>Este contenido no puede mostrarse como CODE128.</Text>}<Text selectable style={s.code}>{value}</Text></View>;
+ return <View style={s.barcodeCard}>{c?<View style={s.barcode}>{partes.map((p,i)=><View key={i} style={{flex:p.ancho,height:120,backgroundColor:p.barra?"#000":"#fff"}}/>)}</View>:<Text style={s.muted}>Este contenido no puede mostrarse como CODE128.</Text>}<Text selectable={selectable} style={s.code}>{value}</Text></View>;
 }
 function calcularOferta(p,o){
  const anterior=numeroSeguro(p?.precioNormal),v=numeroSeguro(o?.valor);
@@ -175,7 +175,7 @@ function MainApp(){
  const header=(title,back,action,onAction)=><Header title={title} back={back} onBack={()=>setScreen(parents[screen]||"home")} action={action} onAction={onAction}/>;
  const page=(content,scroll=true)=><SafeAreaView style={s.safe}><StatusBar barStyle="dark-content"/>{saveError?<Text style={s.warning}>Error al guardar. No cierres la app: {saveError}</Text>:null}{scroll?<ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{paddingBottom:30}}>{content}</ScrollView>:content}</SafeAreaView>;
  if(!loaded)return page(<View style={s.center}><Text>{loadError?"Error al cargar datos: "+loadError:"Cargando datos locales..."}</Text>{!!loadError&&<Btn label="Reintentar" onPress={cargar}/>}</View>,false);
- if(screen==="badge")return page(<BadgeDemo onBack={()=>setScreen("home")}/>,false);
+ if(screen==="badge")return page(<BadgeDigital onBack={()=>setScreen("home")} renderBarcode={value=><CodigoBarras value={value} selectable={false}/>}/>,false);
  if(screen==="scanner"){
   if(!permission)return page(<View style={s.center}><Text>Comprobando permiso de cámara…</Text><Btn kind="light" label="Volver" onPress={()=>setScreen(origin)}/></View>,false);
   if(!permission.granted)return page(<View style={s.center}><Text style={s.title}>Permiso de cámara</Text><Text style={s.muted}>La cámara solo se usa para leer códigos localmente. Si el permiso está bloqueado, actívalo en Ajustes de Android.</Text><Btn label={permission.canAskAgain?"Permitir cámara":"Abrir ajustes"} onPress={async()=>{try{if(!permission.canAskAgain){await Linking.openSettings();return;}const result=await requestPermission();if(result.granted)retryCamera();else if(!result.canAskAgain)Alert.alert("Permiso bloqueado","Activa Cámara desde los ajustes de Retail Scanner.");}catch(e){Alert.alert("Permiso de cámara",String(e.message||e));}}}/><Btn kind="light" label="Volver" onPress={()=>setScreen(origin)}/></View>,false);
@@ -221,7 +221,7 @@ function MainApp(){
   <Card><Text style={s.section}>Código para lector</Text><CodigoBarras value={product.codigo}/></Card>
   <Btn kind="danger" label="Borrar de la base de datos" onPress={()=>Alert.alert("Borrar de la base","Se eliminarán nombre, color, precio y ofertas.",[{text:"Cancelar",style:"cancel"},{text:"Borrar",style:"destructive",onPress:()=>{setD(dRef.current.filter(p=>p.codigo!==product.codigo));setEditing(null);setScreen("database");}}])}/></View></>);
  }
- if(!ENABLE_PRODUCT_CATALOG)return page(<View style={s.content}><Text style={s.title}>Retail Scanner</Text><Text style={s.muted}>ALFA · Escaneo y etiquetado local</Text><View style={{height:16}}/><Hub icon="SCAN" title="Escanear códigos" description="Agrega códigos de barras a pendientes." onPress={()=>openScan("label")}/><Hub icon={pendientes.length} title="Pendientes" description="Muestra los códigos para el lector de la computadora." onPress={()=>setScreen("pending")}/><Hub icon="ID" title="Gafete Digital" description="Demostración protegida · sin validez operativa." onPress={()=>setScreen("badge")}/><UpdateCard beforeInstall={()=>writes.current}/></View>);
+ if(!ENABLE_PRODUCT_CATALOG)return page(<View style={s.content}><Text style={s.title}>Retail Scanner</Text><Text style={s.muted}>ALFA · Escaneo y etiquetado local</Text><View style={{height:16}}/><Hub icon="SCAN" title="Escanear códigos" description="Agrega códigos de barras a pendientes." onPress={()=>openScan("label")}/><Hub icon={pendientes.length} title="Pendientes" description="Muestra los códigos para el lector de la computadora." onPress={()=>setScreen("pending")}/><Hub icon="ID" title="Gafete Digital" description="Registra y consulta tu gafete personal." onPress={()=>setScreen("badge")}/><UpdateCard beforeInstall={()=>writes.current}/></View>);
  return page(<View style={s.content}><Text style={s.title}>Scanner Trabajo</Text><Text style={s.muted}>Todo guardado localmente en este celular</Text><View style={{height:16}}/><Hub icon="SCAN" title="Scanner" description="Lista de etiquetado y consulta de precios." onPress={()=>setScreen("scannerHub")}/><Card><View style={s.summary}><View style={s.summaryCell}><Text style={s.title}>{pendientes.length}</Text><Text style={s.muted}>Pendientes</Text></View><View style={s.summaryCell}><Text style={s.title}>{database.length}</Text><Text style={s.muted}>En Base</Text></View></View></Card><UpdateCard beforeInstall={()=>writes.current}/></View>);
 }
 const s=StyleSheet.create({
