@@ -1,5 +1,12 @@
 # Historial
 
+## 0.1.8 ALFA — Gafete Digital de demostración
+- Nuevo módulo con aviso de privacidad y uso responsable, casilla de aceptación expresa y cancelación.
+- Un único gafete ficticio, sin datos personales ni códigos utilizables en cajas o control de acceso.
+- Almacenamiento local protegido del consentimiento y registro de prueba, autenticación del dispositivo y bloqueo de capturas dentro del módulo.
+- Permite eliminar el registro y consentimiento; oculta la demostración al salir al fondo.
+- Uso operativo deshabilitado hasta autorización empresarial. Sin cambios al escáner, pendientes ni actualizador. Pendiente prueba física.
+
 ## 0.1.7 ALFA — Aviso automático de actualización
 - Ventana emergente al detectar una versión nueva, con número de versión y mejoras en español.
 - Actualizar ahora descarga desde la aplicación; Más tarde permite seguir trabajando sin bloquear el escáner.

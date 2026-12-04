@@ -2,7 +2,7 @@
   "expo": {
     "name": "Retail Scanner",
     "slug": "retail-scanner",
-    "version": "0.1.7",
+    "version": "0.1.8",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
     "android": {
@@ -28,7 +28,9 @@
           "recordAudioAndroid": false,
           "barcodeScannerEnabled": true
         }
-      ]
+      ],
+      "expo-secure-store",
+      "expo-local-authentication"
     ],
     "updates": {
       "enabled": false
